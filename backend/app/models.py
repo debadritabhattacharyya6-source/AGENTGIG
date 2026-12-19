@@ -15,9 +15,10 @@ class Agent:
 @dataclass
 class Task:
     id: str
+    title: str
     description: str
     budget: float
-    deadline:str
+    deadline_hours:str
     status: str = "open"
     assigned_agent_id: Optional[str] = None
 

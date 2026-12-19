@@ -69,13 +69,27 @@ class AnalystBot(BaseAgent):
     def execute_task(self, bid):
         return (
             "Market analysis completed. "
-            "Includes market trends, "
-            "customer segmentation, and actionable insights."
+        "Includes competitor comparison, "
+        "pricing analysis, product features, "
+        "market trends and actionable insights."
         )
 
 class VerifierBot(BaseAgent):
-    def verify_task(self,output):
+    def verify_task(self,task,output):
         if not output or len(output.strip())<30:
             return False
-        required_terms=["pricing","comparison"]
-        return all(term in output.lower() for term in required_terms)
+        required_terms={
+            "competitor analysis": [
+                "market",
+                "pricing",
+                "features"
+            ],
+            "default": []
+        }
+        task_type = task.title.lower()
+
+        if "competitor" in task_type:
+            terms = required_terms["competitor analysis"]
+        else:
+            terms = required_terms["default"]
+        return all(term in output.lower() for term in terms)
