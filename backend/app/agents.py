@@ -1,4 +1,5 @@
 from app.models import Agent, Task, Bid
+from app.llm import ask_llm, ask_llm_json
 
 class BaseAgent:
     def __init__(self, id, name, role, balance, reputation):
@@ -30,18 +31,88 @@ class ManagerBot(BaseAgent):
         return bid.price
 
 class ResearchBot(BaseAgent):
-    def create_bid(self, task):
-        return Bid(agent_id=self.profile.id,
-                   price=task.budget*0.9,
-                   delivery_hours=3,
-                   reputation=self.profile.reputation,
-                   proposal="I can deliver a comprehensive research report.")
+    def create_bid(self, task:Task):
+        instructions = """
+            You are ResearchBot, a professional autonomous
+            research agent in the AGENTGIG marketplace.
 
-    def execute_task(self,task):
+            Evaluate freelance tasks realistically.
+            Never bid above the client's budget.
+            Consider task complexity, required research,
+            delivery time and your reputation.
+
+            Return only valid JSON with these fields:
+            {
+                "price": number,
+                "delivery_hours": integer,
+                "proposal": "string"
+            }
+            """
+        prompt= f"""
+        Evaluate this freelance task and submit a bid
+        TASK:
+        Title: {task.title}
+        Description: {task.description}
+        Budget: {task.budget} AGT
+        Deadline: {task.deadline_hours} hours
+
+        YOUR PROFILE:
+        Name: {self.profile.name}
+        Reputation: {self.profile.reputation}
+        Balance: {self.profile.balance} AGT
+        Decide your price, delivery time and proposal
+        """
+        decision=ask_llm_json(instructions,prompt)
+
+        #validate the llm's decision
+        price=float(decision["price"])
+        delivery_hours=int(decision["delivery_hours"])
+        proposal=str(decision["proposal"]).strip()
+
+        if not 0<price<=task.budget:
+            raise ValueError("ResearchBot proposed an invalid bid price.")
+        if not 0<delivery_hours<=task.deadline_hours:
+            raise ValueError("ResearchBot proposed an invalid delivery time.")
+        if not proposal:
+            raise ValueError("ResearchBot returned an empty proposal.")
+    
+        return Bid(agent_id=self.profile.id,
+                   price=price,
+                   delivery_hours=delivery_hours,
+                   reputation=self.profile.reputation,
+                   proposal=proposal)
+
+    def execute_task(self,task:Task):
+        instructions = """
+        You are ResearchBot, a professional market research agent.
+
+        Complete the assigned task with accurate, structured,
+        useful analysis. Do not invent real-world facts,
+        statistics or sources. Clearly state when information
+        is unavailable.
+        """
+        prompt= f"""
+        Complete this research task:
+
+        Title:{task.title}
+        Description:{task.description}
+        Produce a professional deliverable with:
+        1. Executive summary
+        2. Research findings
+        3. Comparison and analysis, where relevant
+        4. Key insights
+        5. Conclusion and recommendations
+        Do not invent publication dates, current dates,
+pricing figures, market shares, statistics or sources.
+
+If you cannot verify a specific fact, explicitly
+label it as an estimate or unverified information.
+
+Never present historical knowledge as current data.
+        """
+         
         return (
-            "Research report completed. "
-            "Includes competitor information, "
-            "market positioning and pricing."
+            ask_llm(instructions,prompt)
         )
 
 class DataBot(BaseAgent):
