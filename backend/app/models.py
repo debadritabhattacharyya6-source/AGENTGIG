@@ -18,7 +18,7 @@ class Task:
     title: str
     description: str
     budget: float
-    deadline_hours:str
+    deadline_hours:int
     status: str = "open"
     assigned_agent_id: Optional[str] = None
 
